@@ -9,7 +9,7 @@ import csv
 df = pd.read_excel('Vocabulary.xlsx', sheet_name='工作表1', header=None)
 
 # 打开CSV文件用于写入
-with open('vocabulary.csv', 'w', newline='', encoding='utf-8') as f:
+with open('vocabulary.csv', 'w', newline='', encoding='utf-8-sig') as f:
     writer = csv.writer(f)
     # 写入CSV表头
     writer.writerow(['unit', 'en', 'cn'])
