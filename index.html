@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="纯本地运行的单词训练工具：看英文选中文、点击朗读、错词统计与导出。">
+  <meta name="theme-color" content="#f2f5fc">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%93%98%3C/text%3E%3C/svg%3E">
+  <title>单词训练</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;background:#f2f5fc;min-height:100vh;padding:18px 14px 40px;display:flex;justify-content:center;color:#1a2639}
+    .app{max-width:500px;width:100%}
+    .card{background:#fff;border-radius:32px;padding:20px 18px;margin-bottom:16px;box-shadow:0 10px 30px rgba(0,20,40,0.06);border:1px solid rgba(255,255,255,0.5)}
+    .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+    .title{font-weight:700;font-size:22px;background:linear-gradient(145deg,#1e2b4f,#2d3f6e);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .unit-badge{background:#eef3fe;border-radius:40px;padding:6px 16px;font-size:13px;font-weight:500;color:#2d4b8a;border:1px solid #d7e2fc;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .filter-scroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex-wrap:nowrap}
+    .filter-scroll::-webkit-scrollbar{display:none}
+    .filter-btn{flex:0 0 auto;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#f0f4fe;border:none;padding:8px 18px;border-radius:40px;font-size:14px;font-weight:500;color:#2b3f6b;cursor:pointer;border:1px solid transparent;transition:0.12s;font-family:inherit}
+    .filter-btn.active{background:#1e3a7a;color:#fff;box-shadow:0 6px 14px rgba(30,58,122,0.18);border-color:#1e3a7a}
+    .filter-btn:active{transform:scale(0.94)}
+    .filter-btn .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34a85a;margin-left:6px;vertical-align:1px}
+    .filter-btn.active .dot{background:#8ef0ac}
+    .word-block{text-align:center;padding:18px 0 6px}
+    .word-en{font-size:34px;font-weight:600;color:#0b1a33;cursor:pointer;display:inline-block;padding:6px 20px;border-radius:60px;transition:background .1s;user-select:none;word-break:break-word}
+    .word-en:active,.word-en:hover{background:#eef3fc}
+    .word-hint{font-size:12px;color:#93a6c4;margin-top:2px;min-height:16px}
+    .options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 8px}
+    .option{background:#f6f9ff;padding:14px 10px;border-radius:20px;text-align:center;font-size:16px;font-weight:500;color:#1f2e4a;border:1.5px solid #eef3fc;cursor:pointer;transition:all .1s;word-break:break-word;line-height:1.35;display:flex;align-items:center;justify-content:center;gap:6px}
+    .option:active{transform:scale(0.96);background:#e4ecfe}
+    .option.correct{background:#c7f0d0;border-color:#34a85a;color:#0b4220}
+    .option.wrong{background:#fcd4d4;border-color:#d14c4c;color:#6b1a1a}
+    .option.disabled{pointer-events:none;opacity:0.75}
+    .option.span2{grid-column:span 2}
+    .opt-idx{flex:0 0 auto;font-size:11px;color:#8ea4c8;background:#eaeff9;border-radius:6px;padding:1px 5px;font-weight:600}
+    .option.correct .opt-idx{color:#0b4220;background:rgba(255,255,255,.6)}
+    .option.wrong .opt-idx{color:#6b1a1a;background:rgba(255,255,255,.6)}
+    .action-row{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+    .btn{flex:1;background:#1e3a7a;border:none;padding:14px 10px;border-radius:40px;font-weight:600;font-size:16px;color:#fff;box-shadow:0 6px 14px rgba(30,58,122,0.15);cursor:pointer;transition:.12s;text-align:center;min-width:80px;font-family:inherit}
+    .btn:active{transform:scale(0.95);background:#16315f}
+    .btn-outline{background:transparent;color:#1e3a7a;box-shadow:none;border:1.5px solid #d0def0}
+    .btn-outline:active{background:#eef3fc}
+    .stats-grid{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 6px;font-size:15px;color:#2a3b5e;padding:6px 0}
+    .stats-grid .num{font-weight:700;color:#0b1a33;margin-left:4px}
+    .progress-wrap{background:#e9eff8;height:8px;border-radius:20px;margin:14px 0 6px;overflow:hidden}
+    .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#3964d6,#6990f0);border-radius:20px;transition:width .25s}
+    .progress-meta{display:flex;justify-content:space-between;font-size:12px;color:#7b93b8}
+    .weak-list{margin-top:0;background:#f8faff;border-radius:24px;padding:12px 14px;border:1px solid #e3ecfc}
+    .weak-title{font-weight:600;font-size:15px;display:flex;justify-content:space-between;color:#1d345c}
+    .weak-items{display:flex;flex-wrap:wrap;gap:6px 10px;padding-top:8px;font-size:14px}
+    .weak-tag{background:#eef3fe;padding:4px 14px;border-radius:30px;color:#1e3a7a}
+    .weak-tag .badge{background:#d14c4c;color:#fff;border-radius:30px;padding:0 8px;margin-left:4px;font-size:11px}
+    .footer-note{font-size:13px;color:#7789b0;text-align:center;margin-top:10px;line-height:1.7}
+    .export-btn{background:#e9f0fc;border:none;padding:6px 16px;border-radius:40px;font-size:13px;font-weight:500;color:#1e3a7a;cursor:pointer;border:1px solid #d2e0f5;font-family:inherit}
+    .export-btn:active{background:#d2e0f5}
+    .project-link{text-align:center;margin-top:20px;padding:12px 0 4px;border-top:1px solid #eef3fc;font-size:13px;color:#7b93b8}
+    .project-link a{color:#4c7dff;text-decoration:none;font-weight:500;border-bottom:1px dashed #d0def0}
+    .timer{font-size:16px;color:#4c7dff;font-weight:600;text-align:center;min-height:24px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+    .start-screen{text-align:center;padding:16px 10px 12px}
+    .start-screen .unit-name{font-size:22px;font-weight:600;color:#1a2639;margin-bottom:6px;word-break:break-word}
+    .start-screen .word-count{font-size:15px;color:#5a7a9a;margin-bottom:18px;line-height:1.6}
+    .btn-start{background:#1e3a7a;border:none;padding:14px 56px;border-radius:60px;font-weight:700;font-size:18px;color:#fff;box-shadow:0 8px 24px rgba(30,58,122,0.25);cursor:pointer;transition:.12s;font-family:inherit}
+    .btn-start:active{transform:scale(0.95);background:#16315f}
+    .complete-screen{text-align:center;padding:18px 10px 12px}
+    .complete-screen .unit-name{font-size:22px;font-weight:600;color:#1a2639;margin-bottom:8px}
+    .complete-screen .time-display{font-size:17px;color:#4c7dff;margin-bottom:6px;font-variant-numeric:tabular-nums}
+    .complete-screen .stats-summary{color:#5a7a9a;font-size:15px;margin-bottom:18px;line-height:1.6}
+    .banner{background:#fff7e6;border:1px solid #ffdca8;color:#8a5a00;font-size:12.5px;line-height:1.5;padding:8px 14px;border-radius:16px;margin-bottom:12px;text-align:center}
+    .empty-note{color:#97abcc;font-size:14px}
+    .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(16px);background:rgba(20,32,56,.94);color:#fff;padding:10px 20px;border-radius:40px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;max-width:86vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .row2{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px}
+    .muted{font-size:13px;color:#5a7a9a}
+    .hidden{display:none !important}
+    :focus-visible{outline:3px solid #7ba0ff;outline-offset:2px}
+    .option:focus-visible{outline-offset:0}
+    @media(max-width:460px){.options-grid{gap:8px}.option{font-size:15px;padding:12px 8px}.word-en{font-size:28px}.card{padding:16px 14px}}
+    @media(prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <div class="card">
+    <div class="card-header">
+      <span class="title">📘 单词训练</span>
+      <span class="unit-badge" id="unitLabel">全部</span>
+    </div>
+    <div class="filter-scroll" id="filterContainer" role="tablist" aria-label="单元筛选"></div>
+  </div>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <div class="card">
+    <div class="timer" id="timerDisplay">⏱️ 00:00</div>
+
+    <div id="startScreen">
+      <div class="start-screen">
+        <div class="unit-name" id="startUnitName">全部词汇</div>
+        <div class="word-count" id="startWordCount">📚 词汇总数：0 词</div>
+        <button class="btn-start" id="btnStart" type="button">🚀 开始</button>
+      </div>
+    </div>
+
+    <div id="trainScreen" class="hidden">
+      <div class="word-block">
+        <div class="word-en" id="wordDisplay" role="button" tabindex="0" aria-label="点击朗读该单词" title="点击朗读">加载中…</div>
+        <div class="word-hint" id="wordHint">点击单词朗读 · 键盘 1-4 选择，空格下一题</div>
+      </div>
+      <div class="options-grid" id="optionsContainer" role="group" aria-label="中文释义选项"></div>
+      <div class="action-row" id="actionRow">
+        <button class="btn" id="nextBtn" type="button">▶ 下一题</button>
+        <button class="btn btn-outline" id="resetBtn" type="button">↺ 重置</button>
+      </div>
+    </div>
+
+    <div id="completeScreen" class="hidden">
+      <div class="complete-screen">
+        <div class="unit-name" id="completeTitle">🎉 全部完成！</div>
+        <div class="time-display" id="completeTime">⏱️ 用时 00:00</div>
+        <div class="stats-summary" id="completeStats">本次正确 0 次 · 错误 0 次</div>
+        <button class="btn-start" id="btnReplay" type="button">🔄 再来一次</button>
+      </div>
+    </div>
+
+    <div class="progress-wrap"><div class="progress-fill" id="progressBar"></div></div>
+    <div class="progress-meta">
+      <span id="masteredText">已掌握 0 / 0</span>
+      <span id="progressPct">0%</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="stats-grid">
+      <span>✅ 本次正确<span class="num" id="correctCount">0</span></span>
+      <span>❌ 本次错误<span class="num" id="wrongCount">0</span></span>
+      <span>🎯 准确率<span class="num" id="rateDisplay">0%</span></span>
+      <span>⭐ 积分<span class="num" id="scoreDisplay">0</span></span>
+    </div>
+    <div class="row2">
+      <span class="muted">📌 剩余 <span id="remainingDisplay">0</span> 词</span>
+      <button class="export-btn" id="exportBtn" type="button">📤 导出薄弱表</button>
+    </div>
+  </div>
+
+  <div class="card weak-list">
+    <div class="weak-title">
+      <span>📋 薄弱单词</span>
+      <span style="font-weight:400;font-size:13px;color:#6783b0;">错误率越高越靠前</span>
+    </div>
+    <div class="weak-items" id="weakItemsContainer">
+      <span class="empty-note">加载中…</span>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    点击单词可发音 · 同一单元内答对 3 次记为"已掌握"<br>
+    正确/错误/准确率仅统计本次练习，积分与掌握进度自动保存
+  </div>
+  <div class="project-link">
+    📖 项目地址：<a href="https://github.com/Siu659/vocabulary-app/" target="_blank" rel="noopener">github.com/Siu659/vocabulary-app</a>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============ 常量 ============ */
+  var STORAGE_KEY = 'vocabApp.state.v1';
+  var MASTER_COUNT = 3;          // 同一词条答对几次算掌握
+  var MAX_WEAK_TAGS = 40;        // 薄弱表最多展示多少个标签
+  var SEP = '\u0001';            // 词条主键分隔符
+
+  // 内置词库：file:// 直接打开、或 vocabulary.csv 加载失败时使用
+  var EMBEDDED_CSV = "unit,en,cn\r\nUnit 1 Love and Romance,prevailing,adj. 普遍的，盛行的\r\nUnit 1 Love and Romance,swoon,v. 痴迷，为……神魂颠倒\r\nUnit 1 Love and Romance,dynastic,adj. 王朝的\r\nUnit 1 Love and Romance,foible,n. 怪癖，小缺点\r\nUnit 1 Love and Romance,crutially,adv. 至关重要地\r\nUnit 1 Love and Romance,aesthetic,adj. 艺术的，审美的\r\nUnit 1 Love and Romance,lay ... at the door of,归咎于\r\nUnit 1 Love and Romance,impediment,n. 阻碍，障碍\r\nUnit 1 Love and Romance,impassioned,adj. 充满激情的，热烈的\r\nUnit 1 Love and Romance,realism,n. 现实性，逼真\r\nUnit 1 Love and Romance,narrative,n. 叙述，叙事\r\nUnit 1 Love and Romance,unwittingly,adv. 无意地\r\nUnit 1 Love and Romance,devilish,adj. 魔鬼般的\r\nUnit 1 Love and Romance,cursed,adj. 被诅咒的\r\nUnit 1 Love and Romance,convent,n. 修道院； 修女学校\r\nUnit 1 Love and Romance,heady,adj. 令人陶醉的\r\nUnit 1 Love and Romance,transcendent,adj. 卓越的，杰出的\r\nUnit 1 Love and Romance,humdrum,adj. 单调的，乏味的\r\nUnit 1 Love and Romance,domestic chores,家务活\r\nUnit 1 Love and Romance,linen cupboard,日用织品橱柜\r\nUnit 1 Love and Romance,clumsy,adj. 笨拙的\r\nUnit 1 Love and Romance,embark,v. 开始，着手\r\nUnit 1 Love and Romance,louche,adj. 名声狼藉的\r\nUnit 1 Love and Romance,squarely,adj. 直截了当的\r\nUnit 1 Love and Romance,wry,adj. 讽刺的；揶揄的\r\nUnit 1 Love and Romance,delude,v. 欺骗\r\nUnit 1 Love and Romance,rationable,n. 根本原因，逻辑依据\r\nUnit 1 Love and Romance,banal,adj. 平庸的，乏味的\r\nUnit 2 Fasion,apparent,adj. 显而易见\r\nUnit 2 Fasion,compare with,与……相比\r\nUnit 2 Fasion,trend,n. 趋势\r\nUnit 2 Fasion,identify,v. 辨认\r\nUnit 2 Fasion,manage with,用……对付过去\r\nUnit 2 Fasion,hang over,搭在……之上\r\nUnit 2 Fasion,agora,n. （古希腊）市场\r\nUnit 2 Fasion,arrogance,n. 自负\r\nUnit 2 Fasion,be entitled to,有……的资格\r\nUnit 2 Fasion,luxury,n.奢侈，奢侈品\r\nUnit 2 Fasion,inform about,通知，告知\r\nUnit 2 Fasion,dominate,v. 支配，占优势\r\nUnit 2 Fasion,in a heartbeat,立即\r\nUnit 2 Fasion,authentic,adj. 真实的，可靠的\r\nUnit 2 Fasion,inherent,adj. 固有的\r\nUnit 2 Fasion,show off,炫耀\r\nUnit 2 Fasion,stand out,突出\r\nUnit 2 Fasion,in debt to,欠债\r\nUnit 2 Fasion,corset,n. 紧身内衣\r\nUnit 2 Fasion,bourgeoisie,n. 资产阶级，中产阶级\r\nUnit 2 Fasion,Rococo,n. 洛可可风格\r\nUnit 2 Fasion,pastel,adj. 清淡的，柔和的\r\nUnit 2 Fasion,hallmark,n. 标志\r\nUnit 2 Fasion,Haute Couture,高级定制时装\r\nUnit 2 Fasion,boutique,n. 精品\r\nUnit 2 Fasion,prosper,v. 繁盛\r\nUnit 2 Fasion,break out,爆发\r\nUnit 2 Fasion,indispensable,adj. 不可缺少的\r\nUnit 2 Fasion,cliché,n. 陈词滥调\r\nUnit 2 Fasion,turn/stand on its head,倒立，完全相反\r\nUnit 2 Fasion,remind of,使……想起\r\nUnit 2 Fasion,obsolete,adj. 过时的\r\nUnit 2 Fasion,incorporate,v. 吸收，合并\r\nUnit 3 Jobs & Careers,delve into,探究\r\nUnit 3 Jobs & Careers,eclectic,adj. 广泛的\r\nUnit 3 Jobs & Careers,stall,n. 摊位\r\nUnit 3 Jobs & Careers,cuisine,n. 美食\r\nUnit 3 Jobs & Careers,starter,n. 创业者\r\nUnit 3 Jobs & Careers,hit the scene,登场\r\nUnit 3 Jobs & Careers,rut,n. 车辙\r\nUnit 3 Jobs & Careers,stuck in a rut,刻板乏味\r\nUnit 3 Jobs & Careers,regular,n. 常备军\r\nUnit 3 Jobs & Careers,be frustrated with,对……感到沮丧\r\nUnit 3 Jobs & Careers,navigate,v. 找到正确的方法（对付困难的情况）\r\nUnit 3 Jobs & Careers,clutter,n. 杂乱\r\nUnit 3 Jobs & Careers,spot,v. 发现\r\nUnit 3 Jobs & Careers,directory listing,目录列表\r\nUnit 3 Jobs & Careers,foray,n. 尝试\r\nUnit 3 Jobs & Careers,array,n. 一批\r\nUnit 3 Jobs & Careers,take off,流行\r\nUnit 3 Jobs & Careers,renovate,v. 整修\r\nUnit 3 Jobs & Careers,cosy,adj. 温馨的\r\nUnit 3 Jobs & Careers,ambience,n. 气氛\r\nUnit 3 Jobs & Careers,join force with,联手\r\nUnit 3 Jobs & Careers,acquire,v. 收购\r\nUnit 3 Jobs & Careers,affordable,adj. 买得起\r\nUnit 3 Jobs & Careers,hawker fare,街头小吃\r\nUnit 3 Jobs & Careers,twist,n. 结合\r\nUnit 3 Jobs & Careers,flow in,汇入\r\nUnit 3 Jobs & Careers,take a leap of faith,放手一搏\r\nUnit 3 Jobs & Careers,naysayer,n. 反对者\r\nUnit 3 Jobs & Careers,junkie,n. 对……上瘾的人\r\nUnit 3 Jobs & Careers,pay heed to,关注\r\nUnit 3 Jobs & Careers,heckle,v. 责问\r\nUnit 3 Jobs & Careers,fledgling,adj. 新建的\r\nUnit 3 Jobs & Careers,established,adj. 致命的\r\nUnit 3 Jobs & Careers,hold back,犹豫\r\nUnit 3 Jobs & Careers,robust,adj. 有力的\r\nUnit 3 Jobs & Careers,uncharted,adj. 未知的\r\nUnit 3 Jobs & Careers,awry,adv. 错误地\r\nUnit 3 Jobs & Careers,venture into,冒险进入\r\nUnit 3 Jobs & Careers,sell off,低价售出\r\nUnit 3 Jobs & Careers,bruising,adj. 惨痛的\r\nUnit 3 Jobs & Careers,cut out for,适合于\r\nUnit 3 Jobs & Careers,fickle,adj. 变化无常的\r\nUnit 3 Jobs & Careers,stumble,n. 失足\r\nUnit 3 Jobs & Careers,invaluable,adj. 珍贵的\r\nUnit 3 Jobs & Careers,manic,adj. 疯狂的\r\nUnit 3 Jobs & Careers,flip,v. 打开\r\nUnit 3 Jobs & Careers,field,v. 答复\r\nUnit 3 Jobs & Careers,save on,节省\r\nUnit 3 Jobs & Careers,grind,n. 苦差事\r\nUnit 3 Jobs & Careers,juggle,v. 兼顾\r\nUnit 3 Jobs & Careers,entrepreneur,n. 企业家\r\nUnit 3 Jobs & Careers,reap,v. 收获\r\nUnit 3 Jobs & Careers,vision,n. 设想\r\nUnit 3 Jobs & Careers,persevere,v. 坚持\r\nUnit 4 Leadership,consultant,n. 顾问\r\nUnit 4 Leadership,seniority,n. 年资，资历；年长\r\nUnit 4 Leadership,hierarchy,n. 层级；等级制度\r\nUnit 4 Leadership,executive,n. 主管，经理\r\nUnit 4 Leadership,guarantee,n. 保证，担保\r\nUnit 4 Leadership,worship,n. 崇拜，景仰\r\nUnit 4 Leadership,personal attribute,个人属性；个人特质\r\nUnit 4 Leadership,domineering,adj. 跋扈的，专横的\r\nUnit 4 Leadership,charismatic,adj. 魅力超凡的，有感召力的\r\nUnit 4 Leadership,extroverted,adj. 性格外向的\r\nUnit 4 Leadership,synonymous,adj. 同义的；同义词的；同义突变的\r\nUnit 4 Leadership,downline,n. 沿铁路线；下线\r\nUnit 4 Leadership,P&L responsibility,profit and loss responsibility 损益责任\r\nUnit 4 Leadership,coordinate,v. 调节，配合；使动作协调\r\nUnit 4 Leadership,tautology,n. 同义反复；无谓的重复\r\nUnit 4 Leadership,utter,v. 说出；发出，表达\r\nUnit 4 Leadership,routine,adj. 常规的，例行的\r\nUnit 4 Leadership,subordinate,n. 部属，下属，下级；从属，次要\r\nUnit 4 Leadership,by default,默认情况下\r\nUnit 4 Leadership,capacity,n. 能力；容量\r\nUnit 4 Leadership,vision,n. 视力；美景；眼力；幻想；想象力\r\nUnit 4 Leadership,empower,v. 授权，允许；使能够\r\nUnit 4 Leadership,rioting,n. 暴乱\r\nUnit 4 Leadership,hooligan,n. 阿飞；小流氓\r\nUnit 4 Leadership,misalign,v. 不重合，偏位\r\nUnit 4 Leadership,minimalism,n. 极简派艺术；极简主义\r\nUnit 4 Leadership,reduction,n. 减少；下降；缩小\r\nUnit 4 Leadership,victim,n. 受害人，牺牲品，牺牲者\r\nUnit 4 Leadership,omit,v. 省略；遗漏\r\nUnit 4 Leadership,inclusion,n. 包含；内含物\r\nUnit 4 Leadership,discretionary,adj. 任意的；酌情决定的\r\nUnit 5 Technology and Life,affection,n. 喜欢\r\nUnit 5 Technology and Life,interact,v. 互动\r\nUnit 5 Technology and Life,blind date,经介绍的第一次约会\r\nUnit 5 Technology and Life,stamp,v. 标出\r\nUnit 5 Technology and Life,inscription,n. 题词\r\nUnit 5 Technology and Life,render,v. 致使\r\nUnit 5 Technology and Life,for the benefit of,为了……的利益\r\nUnit 5 Technology and Life,companion,n. 同伴\r\nUnit 5 Technology and Life,evangelize,v. 向……传播\r\nUnit 5 Technology and Life,self-imposed,自我强加的\r\nUnit 5 Technology and Life,banish,v. 清除，废除\r\nUnit 5 Technology and Life,stumble upon,偶然遇到\r\nUnit 5 Technology and Life,avatar,n. （网络）头像，化身\r\nUnit 5 Technology and Life,interface,n. 界面\r\nUnit 5 Technology and Life,risky,adj. 危险的\r\nUnit 5 Technology and Life,documentary,n. 纪录片\r\nUnit 5 Technology and Life,illusion,n. 幻想\r\nUnit 5 Technology and Life,intimacy,n. 亲密\r\nUnit 5 Technology and Life,negotiation,n. 谈判\r\nUnit 5 Technology and Life,relegation,n. 移交，驱逐\r\nUnit 5 Technology and Life,chronic,adj. 长期的\r\nUnit 5 Technology and Life,compulsively,adv. 无法控制地；有强迫症地\r\nUnit 5 Technology and Life,invest in,投资\r\nUnit 5 Technology and Life,designate,v. 把……定为\r\nUnit 5 Technology and Life,snobby,adj. 势力的\r\nUnit 5 Technology and Life,furtively,adv. 偷偷地\r\nUnit 5 Technology and Life,zinger,n. 风趣的话\r\nUnit 6 Information and Society,hierarchy,n. 等级制度\r\nUnit 6 Information and Society,nothing but,仅仅\r\nUnit 6 Information and Society,reproduce,v. 繁殖\r\nUnit 6 Information and Society,overlap,v. 重叠，交叉\r\nUnit 6 Information and Society,utopia,n. 乌托邦，理想国\r\nUnit 6 Information and Society,rear its head,（不愉快的东西）出现\r\nUnit 6 Information and Society,adaptive,adj. 有适应能力的\r\nUnit 6 Information and Society,embed,v. 嵌入\r\nUnit 6 Information and Society,primate,n. 灵长类动物\r\nUnit 6 Information and Society,split up into,分成\r\nUnit 6 Information and Society,isolate from,使与……隔离\r\nUnit 6 Information and Society,interweave,v. （使）交织\r\nUnit 6 Information and Society,proximity,n. 接近\r\nUnit 6 Information and Society,facilitate,v. 促进\r\nUnit 6 Information and Society,dispersal,n. 传播\r\nUnit 6 Information and Society,coordinate,v. （使）协调\r\nUnit 6 Information and Society,equivalent,adj. 相等的\r\nUnit 6 Information and Society,optimal,adj. 最佳的\r\nUnit 6 Information and Society,collective,adj. 集体的\r\nUnit 6 Information and Society,delude,v. 哄骗\r\nUnit 6 Information and Society,arbitrary,adj. 随意的\r\nUnit 6 Information and Society,authoritative,adj. 有权威的\r\nUnit 6 Information and Society,conversely,adv. 相反地，反过来\r\nUnit 6 Information and Society,skepticism,n. 怀疑论\r\nUnit 6 Information and Society,egalitarian,adj. 平等的\r\n";
+
+  /* ============ 数据 ============ */
+  var RAW = [];                  // [{key, unit, en, cn}]
+  var units = [];                // 去重后的单元名（保持 CSV 顺序）
+  var pool = [];                 // 当前筛选单元下的词条
+  var stats = Object.create(null); // key -> {c:正确次数, w:错误次数}
+  var score = 0;                 // 累计积分（持久化）
+  var currentUnit = 'all';
+
+  /* ============ 会话状态 ============ */
+  var remaining = [];            // pool 中未掌握词条的下标
+  var current = null;            // {key, en, cn, unit, index}
+  var lastKey = null;            // 上一题 key，避免连续重复
+  var answered = false;
+  var sCorrect = 0;              // 本次练习正确数
+  var sWrong = 0;                // 本次练习错误数
+  var active = false;            // 是否处于答题中
+  var finished = false;
+  var dirtyWeak = true;
+
+  /* ============ 计时 ============ */
+  var startTs = 0;
+  var elapsedSec = 0;
+  var tickId = null;
+  var running = false;
+
+  /* ============ DOM ============ */
+  var $ = function (id) { return document.getElementById(id); };
+  var filterContainer = $('filterContainer');
+  var unitLabel = $('unitLabel');
+  var banner = $('banner');
+  var timerDisplay = $('timerDisplay');
+  var startScreen = $('startScreen');
+  var trainScreen = $('trainScreen');
+  var completeScreen = $('completeScreen');
+  var startUnitName = $('startUnitName');
+  var startWordCount = $('startWordCount');
+  var btnStart = $('btnStart');
+  var wordDisplay = $('wordDisplay');
+  var optionsContainer = $('optionsContainer');
+  var nextBtn = $('nextBtn');
+  var resetBtn = $('resetBtn');
+  var btnReplay = $('btnReplay');
+  var completeTitle = $('completeTitle');
+  var completeTime = $('completeTime');
+  var completeStats = $('completeStats');
+  var correctSpan = $('correctCount');
+  var wrongSpan = $('wrongCount');
+  var rateSpan = $('rateDisplay');
+  var scoreSpan = $('scoreDisplay');
+  var remainingSpan = $('remainingDisplay');
+  var progressBar = $('progressBar');
+  var masteredText = $('masteredText');
+  var progressPct = $('progressPct');
+  var weakContainer = $('weakItemsContainer');
+  var exportBtn = $('exportBtn');
+  var toastEl = $('toast');
+
+  /* ================= 工具 ================= */
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function mmss(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    return pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60);
+  }
+
+  // Fisher-Yates，替换有偏的 sort(()=>Math.random()-0.5)
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  function statOf(key) {
+    var s = stats[key];
+    if (!s) { s = { c: 0, w: 0 }; stats[key] = s; }
+    return s;
+  }
+
+  function isMastered(key) {
+    var s = stats[key];
+    return !!s && s.c >= MASTER_COUNT;
+  }
+
+  /* ================= 持久化 ================= */
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        v: 1, stats: stats, score: score, unit: currentUnit
+      }));
+    } catch (e) { /* 隐私模式 / 配额满，静默降级 */ }
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      if (d.stats && typeof d.stats === 'object') {
+        Object.keys(d.stats).forEach(function (k) {
+          var s = d.stats[k];
+          if (!s || typeof s !== 'object') return;
+          var c = Number(s.c), w = Number(s.w);
+          if (!isFinite(c) || !isFinite(w)) return;
+          stats[k] = { c: Math.max(0, c | 0), w: Math.max(0, w | 0) };
+        });
+      }
+      var sc = Number(d.score);
+      if (isFinite(sc) && sc > 0) score = sc | 0;
+      if (typeof d.unit === 'string' && d.unit) currentUnit = d.unit;
+    } catch (e) {
+      stats = Object.create(null); score = 0; currentUnit = 'all';
+    }
+  }
+
+  /* ================= CSV 解析（状态机） ================= */
+
+  // 支持：BOM、CRLF/LF、引号包裹字段、字段内逗号、"" 转义、字段内换行
+  function parseCSV(text) {
+    if (!text) return [];
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    var rows = [], row = [], field = '', i = 0, inQuotes = false, len = text.length;
+    while (i < len) {
+      var ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        field += ch; i++; continue;
+      }
+      if (ch === '"') { inQuotes = true; i++; continue; }
+      if (ch === ',') { row.push(field); field = ''; i++; continue; }
+      if (ch === '\r') { i++; continue; }
+      if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      field += ch; i++;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) {
+      return r.some(function (c) { return String(c).trim() !== ''; });
+    });
+  }
+
+  function isHeaderRow(cells) {
+    var probe = cells.slice(0, 3).map(function (c) {
+      return String(c).trim().toLowerCase();
+    });
+    return probe[0].indexOf('unit') === 0 ||
+           probe[1] === 'en' || probe[1] === 'english' ||
+           probe[2] === 'cn' || probe[2] === 'chinese';
+  }
+
+  // 返回 {words, dropped} —— dropped 为被丢弃的非法行数
+  function rowsToWords(rows) {
+    var words = [], dropped = 0, seenKey = Object.create(null), seenCn = 0;
+    var start = 0;
+    if (rows.length && isHeaderRow(rows[0])) start = 1;
+    for (var i = start; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.length < 3) { dropped++; continue; }
+      var unit = String(r[0]).trim() || '未分组';
+      var en = String(r[1]).trim();
+      var cn = String(r[2]).trim();
+      if (!en || !cn) { dropped++; continue; }
+      var key = unit + SEP + en;
+      if (seenKey[key]) { seenCn++; continue; }  // 同单元完全重复词条，保留首条
+      seenKey[key] = 1;
+      words.push({ key: key, unit: unit, en: en, cn: cn });
+    }
+    if (seenCn) console.warn('词库中有 ' + seenCn + ' 条重复词条已忽略（同单元同单词）');
+    if (dropped) console.warn('词库中有 ' + dropped + ' 行格式不完整已跳过');
+    return { words: words, dropped: dropped };
+  }
+
+  /* ================= 词库装载 ================= */
+
+  function ingest(csvText) {
+    var res = rowsToWords(parseCSV(csvText));
+    if (!res.words.length) return false;
+
+    RAW = res.words;
+    units = [];
+    var seenUnit = Object.create(null);
+    RAW.forEach(function (w) {
+      if (!seenUnit[w.unit]) { seenUnit[w.unit] = 1; units.push(w.unit); }
+    });
+
+    if (currentUnit !== 'all' && units.indexOf(currentUnit) < 0) currentUnit = 'all';
+
+    renderUnitButtons();
+    rebuildPool();
+    resetSession();
+    showStart();
+    paint();
+    dirtyWeak = true;
+    renderWeak();
+    return true;
+  }
+
+  function loadData() {
+    var done = false;
+
+    function fallback(reason) {
+      if (done) return;
+      done = true;
+      console.warn('词库加载失败，使用内置词库：', reason);
+      var ok = ingest(EMBEDDED_CSV);
+      if (ok) {
+        banner.textContent = '⚠️ 未读取到 vocabulary.csv，已切换到内置词库（功能不受影响）';
+        banner.classList.remove('hidden');
+      } else {
+        wordDisplay.textContent = '⚠️ 词库不可用';
+        weakContainer.textContent = '请刷新重试';
+      }
+    }
+
+    if (typeof fetch !== 'function') { fallback('无 fetch'); return; }
+
+    fetch('vocabulary.csv', { cache: 'no-store' })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return resp.text();
+      })
+      .then(function (txt) {
+        if (done) return;
+        done = true;
+        if (!ingest(txt)) throw new Error('CSV 内容为空或格式不符');
+      })
+      .catch(fallback);
+  }
+
+  /* ================= 渲染 ================= */
+
+  // 「Unit 1 XXX」这类命名压成 U1，其余命名保留原名（截断会让不同单元撞成一样的标签）
+  function shortUnitLabel(u) {
+    var m = /^unit\s*([0-9]+)/i.exec(u);
+    if (m) return 'U' + m[1];
+    return u;
+  }
+
+  function renderUnitButtons() {
+    filterContainer.textContent = '';
+    var frag = document.createDocumentFragment();
+
+    var allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'filter-btn';
+    allBtn.dataset.unit = 'all';
+    allBtn.textContent = '📚 全部';
+    allBtn.setAttribute('role', 'tab');
+    frag.appendChild(allBtn);
+
+    units.forEach(function (u) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'filter-btn';
+      b.dataset.unit = u;          // dataset 赋值，无需担心引号/& 转义
+      b.title = u;
+      b.setAttribute('role', 'tab');
+      b.appendChild(document.createTextNode(shortUnitLabel(u)));
+      var dot = document.createElement('i');
+      dot.className = 'dot';
+      dot.style.display = 'none';
+      b.appendChild(dot);
+      frag.appendChild(b);
+    });
+
+    filterContainer.appendChild(frag);
+    syncUnitButtons();
+  }
+
+  function syncUnitButtons() {
+    var btns = filterContainer.children;
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var isActive = b.dataset.unit === currentUnit;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      // 该单元已有掌握词条时点亮小圆点
+      var dot = b.querySelector('.dot');
+      if (dot) {
+        var u = b.dataset.unit;
+        var has = u === 'all'
+          ? RAW.some(function (w) { return isMastered(w.key); })
+          : RAW.some(function (w) { return w.unit === u && isMastered(w.key); });
+        dot.style.display = has ? 'inline-block' : 'none';
+      }
+    }
+  }
+
+  function rebuildPool() {
+    if (currentUnit === 'all') pool = RAW.slice();
+    else pool = RAW.filter(function (w) { return w.unit === currentUnit; });
+
+    remaining = [];
+    for (var i = 0; i < pool.length; i++) {
+      if (!isMastered(pool[i].key)) remaining.push(i);
+    }
+  }
+
+  function resetSession() {
+    active = false;
+    finished = false;
+    answered = false;
+    current = null;
+    lastKey = null;
+    sCorrect = 0;
+    sWrong = 0;
+    stopTimer();
+    elapsedSec = 0;
+    paintTimer();
+  }
+
+  function paintTimer() {
+    var sec = running ? Math.floor((Date.now() - startTs) / 1000) : elapsedSec;
+    timerDisplay.textContent = '⏱️ ' + mmss(sec);
+  }
+
+  function startTimer() {
+    if (running) return;
+    running = true;
+    startTs = Date.now() - elapsedSec * 1000;
+    paintTimer();
+    tickId = setInterval(paintTimer, 250);
+  }
+
+  function stopTimer() {
+    if (tickId) { clearInterval(tickId); tickId = null; }
+    if (running) {
+      elapsedSec = Math.floor((Date.now() - startTs) / 1000);
+      running = false;
+    }
+    paintTimer();
+  }
+
+  function paint() {
+    var total = pool.length;
+    var mastered = total - remaining.length;
+    var pct = total ? Math.round(mastered / total * 100) : 0;
+
+    progressBar.style.width = pct + '%';
+    progressPct.textContent = pct + '%';
+    masteredText.textContent = '已掌握 ' + mastered + ' / ' + total;
+
+    correctSpan.textContent = sCorrect;
+    wrongSpan.textContent = sWrong;
+    var all = sCorrect + sWrong;
+    rateSpan.textContent = all ? Math.round(sCorrect / all * 100) + '%' : '0%';
+    scoreSpan.textContent = score;
+    remainingSpan.textContent = remaining.length;
+
+    syncUnitButtons();
+  }
+
+  function screenOf(name) {
+    startScreen.classList.toggle('hidden', name !== 'start');
+    trainScreen.classList.toggle('hidden', name !== 'train');
+    completeScreen.classList.toggle('hidden', name !== 'complete');
+  }
+
+  function showStart() {
+    screenOf('start');
+    var total = pool.length;
+    var mastered = total - remaining.length;
+    startUnitName.textContent = currentUnit === 'all' ? '全部词汇' : currentUnit;
+    unitLabel.textContent = currentUnit === 'all' ? '全部' : currentUnit;
+    startWordCount.textContent = '📚 词汇总数：' + total + ' 词' +
+      (mastered ? ' · 已掌握 ' + mastered + ' 词' : '');
+    btnStart.textContent = remaining.length ? '🚀 开始' : '📖 重新复习';
+  }
+
+  /* ================= 出题 ================= */
+
+  function nextQuestion() {
+    if (!active) return;
+    if (!remaining.length) { finish(); return; }
+
+    var cands = remaining;
+    if (remaining.length > 1 && lastKey !== null) {
+      var filtered = remaining.filter(function (i) { return pool[i].key !== lastKey; });
+      if (filtered.length) cands = filtered;
+    }
+    var idx = cands[Math.floor(Math.random() * cands.length)];
+    var w = pool[idx];
+
+    current = { key: w.key, en: w.en, cn: w.cn, unit: w.unit, index: idx };
+    lastKey = w.key;
+    answered = false;
+
+    wordDisplay.textContent = w.en;
+    wordDisplay.setAttribute('aria-label', '单词 ' + w.en + '，点击朗读');
+    renderOptions(w);
+    screenOf('train');
+    paint();
+  }
+
+  // 生成 2~4 个选项：排除"同一英文单词的另一条释义"，避免出现两个都对的选项
+  function buildOptions(word) {
+    var seen = Object.create(null);
+    seen[word.cn] = 1;
+    var opts = [word.cn];
+    var enLower = word.en.toLowerCase();
+
+    function collect(list) {
+      var rest = list.filter(function (w) {
+        return w.en.toLowerCase() !== enLower && !seen[w.cn];
+      });
+      shuffle(rest);
+      for (var i = 0; i < rest.length && opts.length < 4; i++) {
+        seen[rest[i].cn] = 1;
+        opts.push(rest[i].cn);
+      }
+    }
+
+    collect(pool);   // 优先使用当前单元内的词做干扰项
+    if (opts.length < 4) collect(RAW);  // 不足时用全库，绝不用占位假选项
+
+    return shuffle(opts);
+  }
+
+  function renderOptions(word) {
+    var opts = buildOptions(word);
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < opts.length; i++) {
+      var el = document.createElement('div');
+      el.className = 'option';
+      el.dataset.cn = opts[i];          // 直接赋属性值，中文含引号也不会破坏结构
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      if (opts.length === 3 && i === 2) el.classList.add('span2');
+
+      var num = document.createElement('span');
+      num.className = 'opt-idx';
+      num.textContent = String(i + 1);
+
+      var txt = document.createElement('span');
+      txt.textContent = opts[i];        // textContent，天然免疫 HTML 注入
+
+      el.appendChild(num);
+      el.appendChild(txt);
+      el.addEventListener('click', onOptionClick);
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.click(); }
+      });
+      frag.appendChild(el);
+    }
+    optionsContainer.textContent = '';
+    optionsContainer.appendChild(frag);
+  }
+
+  function onOptionClick(e) {
+    if (answered) return;
+    handleAnswer(e.currentTarget.dataset.cn);
+  }
+
+  function handleAnswer(selectedCn) {
+    if (!current || answered) return;
+    answered = true;
+
+    var ok = selectedCn === current.cn;
+    var st = statOf(current.key);
+
+    var nodes = optionsContainer.children;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      n.classList.add('disabled');
+      n.setAttribute('tabindex', '-1');
+      if (n.dataset.cn === current.cn) n.classList.add('correct');
+      else if (n.dataset.cn === selectedCn && !ok) n.classList.add('wrong');
+    }
+
+    if (ok) {
+      st.c++; sCorrect++; score += 10;
+      if (st.c >= MASTER_COUNT) {
+        var at = remaining.indexOf(current.index);
+        if (at >= 0) remaining.splice(at, 1);
+      }
+    } else {
+      st.w++; sWrong++;
+      score = Math.max(0, score - 5);
+    }
+
+    save();
+    dirtyWeak = true;
+    paint();
+    renderWeak();
+
+    if (!remaining.length) {
+      setTimeout(finish, 700);
+    }
+  }
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    active = false;
+    stopTimer();
+    completeTitle.textContent = sWrong || sCorrect ? '🎉 全部完成！' : '📖 本单元已全部掌握';
+    completeTime.textContent = '⏱️ 用时 ' + mmss(elapsedSec);
+    completeStats.textContent = '本次正确 ' + sCorrect + ' 次 · 错误 ' + sWrong + ' 次';
+    screenOf('complete');
+    paint();
+  }
+
+  /* ================= 薄弱表 ================= */
+
+  function weakList() {
+    var list = [];
+    for (var i = 0; i < pool.length; i++) {
+      var w = pool[i];
+      var s = stats[w.key];
+      if (!s || !s.w) continue;
+      var total = s.c + s.w;
+      list.push({
+        en: w.en, cn: w.cn,
+        correct: s.c, wrong: s.w,
+        rate: s.w / total, total: total
+      });
+    }
+    list.sort(function (a, b) {
+      return b.rate - a.rate || b.wrong - a.wrong;
+    });
+    return list;
+  }
+
+  function renderWeak() {
+    if (!dirtyWeak) return;
+    dirtyWeak = false;
+
+    var list = weakList();
+    var frag = document.createDocumentFragment();
+
+    if (!list.length) {
+      var note = document.createElement('span');
+      note.className = 'empty-note';
+      note.textContent = '🎉 没有错误记录，继续加油！';
+      frag.appendChild(note);
+    } else {
+      var shown = Math.min(list.length, MAX_WEAK_TAGS);
+      for (var i = 0; i < shown; i++) {
+        var it = list[i];
+        var tag = document.createElement('span');
+        tag.className = 'weak-tag';
+        tag.title = it.en + ' — ' + it.cn + '（错 ' + it.wrong + ' / 共 ' + it.total + '）';
+        tag.appendChild(document.createTextNode(it.en + ' '));
+        var badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = Math.round(it.rate * 100) + '%';
+        tag.appendChild(badge);
+        frag.appendChild(tag);
+      }
+      if (list.length > shown) {
+        var more = document.createElement('span');
+        more.className = 'empty-note';
+        more.textContent = '…还有 ' + (list.length - shown) + ' 个（导出可看全部）';
+        frag.appendChild(more);
+      }
+    }
+    weakContainer.textContent = '';
+    weakContainer.appendChild(frag);
+  }
+
+  /* ================= 导出 ================= */
+
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function exportWeak() {
+    var list = weakList();
+    if (!list.length) { toast('🎉 没有错误记录，无需导出'); return; }
+
+    var rows = [['单词', '中文释义', '正确次数', '错误次数', '错误率']];
+    list.forEach(function (it) {
+      rows.push([it.en, it.cn, it.correct, it.wrong, Math.round(it.rate * 100) + '%']);
+    });
+
+    var csv = rows.map(function (r) {
+      return r.map(csvCell).join(',');
+    }).join('\r\n');
+
+    // \ufeff：BOM，缺了它 Windows Excel 打开必乱码
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    var d = new Date();
+    var name = '薄弱单词表-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '.csv';
+
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+
+    toast('已导出 ' + list.length + ' 个薄弱词');
+  }
+
+  /* ================= TTS ================= */
+
+  var synth = window.speechSynthesis || null;
+  var enVoice = null;
+  var voicePicked = false;
+
+  function pickVoice() {
+    if (!synth || voicePicked) return enVoice;
+    voicePicked = true;
+    try {
+      var list = synth.getVoices() || [];
+      for (var i = 0; i < list.length; i++) {
+        var v = list[i];
+        if (/^en[-_]US/i.test(v.lang)) { enVoice = v; break; }
+        if (!enVoice && /^en/i.test(v.lang)) enVoice = v;
+      }
+    } catch (e) { /* ignore */ }
+    return enVoice;
+  }
+
+  function speak() {
+    if (!current) return;
+    if (!synth) { toast('当前浏览器不支持语音朗读'); return; }
+    try {
+      synth.cancel();
+      var u = new SpeechSynthesisUtterance(current.en);
+      u.lang = 'en-US';
+      u.rate = 0.9;
+      var v = pickVoice();
+      if (v) u.voice = v;
+      synth.speak(u);
+    } catch (e) {
+      toast('朗读失败，可换用 Chrome / Edge');
+    }
+  }
+
+  /* ================= 会话控制 ================= */
+
+  function switchUnit(unit) {
+    currentUnit = unit;
+    save();
+    rebuildPool();
+    resetSession();
+    showStart();
+    paint();
+    dirtyWeak = true;
+    renderWeak();
+  }
+
+  function startSession() {
+    if (!pool.length) { toast('当前单元没有单词，请切换单元'); return; }
+    rebuildPool();
+    sCorrect = 0;
+    sWrong = 0;
+    finished = false;
+    active = true;
+    elapsedSec = 0;
+    if (!remaining.length) { finish(); return; }
+    startTimer();
+    nextQuestion();
+  }
+
+  function replay() {
+    // 只清空当前单元（或全部）的掌握记录，积分保留
+    pool.forEach(function (w) { delete stats[w.key]; });
+    save();
+    rebuildPool();
+    resetSession();
+    startSession();
+  }
+
+  function resetAll() {
+    if (!window.confirm('重置所有学习进度？\n将清除全部单元的掌握记录、错词统计与积分。')) return;
+    stats = Object.create(null);
+    score = 0;
+    currentUnit = 'all';
+    save();
+    renderUnitButtons();
+    rebuildPool();
+    resetSession();
+    showStart();
+    paint();
+    dirtyWeak = true;
+    renderWeak();
+    toast('已重置');
+  }
+
+  /* ================= 事件 ================= */
+
+  filterContainer.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.filter-btn') : null;
+    if (!btn) return;
+    switchUnit(btn.dataset.unit);
+  });
+
+  btnStart.addEventListener('click', startSession);
+  btnReplay.addEventListener('click', replay);
+  resetBtn.addEventListener('click', resetAll);
+  exportBtn.addEventListener('click', exportWeak);
+
+  wordDisplay.addEventListener('click', speak);
+  wordDisplay.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); speak(); }
+  });
+
+  // 未作答点「下一题」：改为轻提示 + 二次点击，不再弹原生 confirm
+  var skipArmed = false, skipTimer = null;
+
+  function requestNext() {
+    if (!active) return;
+    if (!answered && current) {
+      if (!skipArmed) {
+        skipArmed = true;
+        toast('本题未作答，再点一次跳过');
+        clearTimeout(skipTimer);
+        skipTimer = setTimeout(function () { skipArmed = false; }, 2500);
+        return;
+      }
+      skipArmed = false;
+      clearTimeout(skipTimer);
+    }
+    nextQuestion();
+  }
+
+  nextBtn.addEventListener('click', requestNext);
+
+  // 键盘：1-4 选项，空格/回车下一题，S 朗读
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    if (trainScreen.classList.contains('hidden')) return;
+
+    if (/^[1-9]$/.test(e.key)) {
+      var n = optionsContainer.children[Number(e.key) - 1];
+      if (n && !answered) { e.preventDefault(); n.click(); }
+      return;
+    }
+    if (e.key === ' ' || e.key === 'Enter') {
+      // 已作答时，焦点停在选项上也应当能直接进入下一题
+      if (answered) { e.preventDefault(); requestNext(); return; }
+      if (tag === 'BUTTON') return;  // 让原生按钮自己响应
+      if (e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button') return;
+      e.preventDefault();
+      requestNext();
+      return;
+    }
+    if (e.key === 's' || e.key === 'S') { e.preventDefault(); speak(); }
+  });
+
+  // 切回页面时校正计时（后台标签 setInterval 会被节流）
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) paintTimer();
+  });
+
+  if (synth && typeof synth.addEventListener === 'function') {
+    synth.addEventListener('voiceschanged', function () {
+      voicePicked = false; enVoice = null; pickVoice();
+    });
+  }
+
+  /* ================= 启动 ================= */
+  load();
+  loadData();
+})();
+</script>
+</body>
+</html>
